@@ -4,13 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  animate,
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
   type MotionValue,
 } from "framer-motion";
+import { SliceImage, Sweep, setSweepEdge, useSpotlight } from "../../components/ScrollEffects";
 import type { CaseStudyProject, ProjectLink } from "../caseStudies";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -96,10 +99,10 @@ function BrowserFrame({ src, alt, url, sizes, priority = false }: { src: string;
   );
 }
 
-function Word({ children, progress, range }: { children: string; progress: MotionValue<number>; range: [number, number] }) {
-  const opacity = useTransform(progress, range, [0.16, 1]);
+function Word({ children, progress, range, still }: { children: string; progress: MotionValue<number>; range: [number, number]; still: boolean }) {
+  const opacity = useTransform(progress, [0, ...range, 1], [0.16, 0.16, 1, 1]);
   return (
-    <motion.span style={{ opacity }} className="mr-[0.22em] inline-block">
+    <motion.span style={{ opacity: still ? 1 : opacity }} className="mr-[0.22em] inline-block">
       {children}
     </motion.span>
   );
@@ -116,13 +119,11 @@ function StatementWords({ text }: { text: string }) {
       ref={ref}
       className="mt-12 max-w-[1400px] text-[clamp(34px,5.6vw,100px)] font-black uppercase leading-[0.86] tracking-[-0.066em] sm:mt-16"
     >
-      {reduceMotion
-        ? text
-        : words.map((word, index) => (
-            <Word key={`${word}-${index}`} progress={scrollYProgress} range={[index / words.length, (index + 1) / words.length]}>
-              {word}
-            </Word>
-          ))}
+      {words.map((word, index) => (
+        <Word key={`${word}-${index}`} progress={scrollYProgress} range={[index / words.length, (index + 1) / words.length]} still={Boolean(reduceMotion)}>
+          {word}
+        </Word>
+      ))}
     </p>
   );
 }
@@ -222,6 +223,13 @@ export default function ProjectCaseStudy({ project, nextProject }: { project: Ca
   const { scrollYProgress: heroProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
   const coverY = useTransform(heroProgress, [0, 1], ["-4%", "10%"]);
   const coverAccent = useTransform(heroProgress, [0, 0.6], [0.12, 1]);
+
+  const { maskImage, handlers: spotlight } = useSpotlight(260);
+  const coverSlices = useMotionValue(0);
+  useEffect(() => {
+    const controls = animate(coverSlices, 1, reduceMotion ? { duration: 0 } : { duration: 1.7, delay: 0.55, ease: [0.3, 0.1, 0.2, 1] });
+    return () => controls.stop();
+  }, [coverSlices, reduceMotion]);
 
   const { scrollYProgress: stepsProgress } = useScroll({ target: stepsRef, offset: ["start 0.85", "end 0.55"] });
 
@@ -326,13 +334,20 @@ export default function ProjectCaseStudy({ project, nextProject }: { project: Ca
           </div>
 
           <motion.div
-            initial={reduceMotion ? false : { clipPath: "inset(14% 6% 0% 6%)", opacity: 0 }}
-            animate={{ clipPath: "inset(0% 0% 0% 0%)", opacity: 1 }}
-            transition={{ duration: 1.25, delay: 0.55, ease }}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6, delay: 0.45, ease }}
+            {...spotlight}
             className="case-cover relative mt-10 aspect-[4/5] overflow-hidden bg-[#0a0a0a] sm:aspect-[16/10] lg:mt-14 lg:aspect-[16/7]"
           >
             <motion.div className="absolute inset-x-0 -inset-y-[12%]" style={{ y: reduceMotion ? 0 : coverY }}>
-              <Image src={project.cover} alt="" fill priority sizes="(max-width: 1600px) 100vw, 1600px" className="object-cover object-center grayscale contrast-[1.08]" />
+              <SliceImage progress={coverSlices} src={project.cover} alt="" priority sizes="(max-width: 1600px) 100vw, 1600px" imageClassName="object-cover object-center grayscale contrast-[1.08]" />
+            </motion.div>
+            {/* The cover in color, visible only around the mouse */}
+            <motion.div aria-hidden="true" className="absolute inset-0 [@media(hover:none)]:hidden" style={{ maskImage, WebkitMaskImage: maskImage }}>
+              <motion.div className="absolute inset-x-0 -inset-y-[12%]" style={{ y: reduceMotion ? 0 : coverY }}>
+                <Image src={project.cover} alt="" fill sizes="(max-width: 1600px) 100vw, 1600px" className="object-cover object-center" />
+              </motion.div>
             </motion.div>
             <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.1)_40%,rgba(0,0,0,.7)_100%)]" />
             <div className="case-scanlines pointer-events-none absolute inset-0 opacity-20" />
@@ -401,18 +416,19 @@ export default function ProjectCaseStudy({ project, nextProject }: { project: Ca
           <div className="mt-16 border-b border-white/15 lg:mt-24">
             {project.problems.map((problem, index) => (
               <Reveal key={problem.title} delay={index * 0.06}>
-                <article className="group relative grid gap-4 border-t border-white/15 py-8 sm:grid-cols-[96px_minmax(0,1fr)] sm:gap-x-6 lg:grid-cols-[160px_minmax(0,1fr)_minmax(0,1fr)] lg:items-baseline lg:gap-10 lg:py-11">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-px left-0 h-[3px] w-full origin-left scale-x-0 bg-[#ff2a2a] transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-x-100"
-                  />
-                  <p className="font-fragment text-[clamp(40px,4vw,72px)] leading-none tracking-[-0.08em] text-white/20 transition-colors duration-500 group-hover:text-[#ff2a2a]">
+                <article
+                  onPointerEnter={setSweepEdge}
+                  onPointerLeave={setSweepEdge}
+                  className="group/sweep relative grid gap-4 border-t border-white/15 py-8 sm:grid-cols-[96px_minmax(0,1fr)] sm:gap-x-6 lg:grid-cols-[160px_minmax(0,1fr)_minmax(0,1fr)] lg:items-baseline lg:gap-10 lg:py-11"
+                >
+                  <Sweep className="-inset-x-4 -top-px bottom-0 sm:-inset-x-6" />
+                  <p className="relative font-fragment text-[clamp(40px,4vw,72px)] leading-none tracking-[-0.08em] text-white/20 transition-colors duration-300 group-hover/sweep:text-black">
                     {String(index + 1).padStart(2, "0")}
                   </p>
-                  <h3 className="text-[clamp(28px,3vw,54px)] font-black uppercase leading-[0.88] tracking-[-0.058em] text-[#dedede] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:translate-x-2">
+                  <h3 className="text-[clamp(28px,3vw,54px)] font-black uppercase leading-[0.88] tracking-[-0.058em] relative text-[#dedede] transition-[transform,color] duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover/sweep:translate-x-2 group-hover/sweep:text-black">
                     {problem.title}
                   </h3>
-                  <p className="max-w-md text-sm font-semibold leading-[1.3] tracking-[-0.015em] text-white/55 sm:col-start-2 sm:text-base lg:col-start-auto">
+                  <p className="relative max-w-md text-sm font-semibold leading-[1.3] tracking-[-0.015em] text-white/55 transition-colors duration-300 group-hover/sweep:text-black sm:col-start-2 sm:text-base lg:col-start-auto">
                     {problem.body}
                   </p>
                 </article>
@@ -628,17 +644,6 @@ export default function ProjectCaseStudy({ project, nextProject }: { project: Ca
         .case-scanlines {
           background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 3px, rgba(255,255,255,.16) 3px, rgba(255,255,255,.16) 4px);
           mix-blend-mode: overlay;
-        }
-        .case-cover img {
-          transition: filter 900ms cubic-bezier(.22,1,.36,1);
-        }
-        .case-cover:hover img {
-          filter: grayscale(0) contrast(1.02);
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .case-cover img {
-            transition: none;
-          }
         }
       `}</style>
     </main>

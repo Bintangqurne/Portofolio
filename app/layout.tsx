@@ -39,6 +39,7 @@ export const viewport: Viewport = {
 };
 
 import SmoothScroll from "./components/SmoothScroll";
+import StyledJsxRegistry from "./registry";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -47,7 +48,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${figtree.variable} ${fragmentMono.variable} ${ibmPlexMono.variable} ${caveat.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#0d0d0d] text-[#ffffff] font-sans selection:bg-white selection:text-black">
-        <SmoothScroll>{children}</SmoothScroll>
+        <StyledJsxRegistry>
+          <SmoothScroll>{children}</SmoothScroll>
+        </StyledJsxRegistry>
       </body>
     </html>
   );

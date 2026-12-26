@@ -6,9 +6,9 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, useScroll } from "framer-motion";
+import { SliceImage } from "../components/ScrollEffects";
 
 type Project = {
   code: string;
@@ -108,6 +108,9 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
   const pendingTooltipY = useRef(20);
   const mediaElement = useRef<HTMLAnchorElement | null>(null);
   const isExternal = project.href.startsWith("http");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress: entrance } = useScroll({ target: mediaElement, offset: ["start end", "start 0.12"] });
+  const { scrollYProgress: covered } = useScroll({ target: panelRef, offset: ["start start", "end start"] });
 
   useEffect(() => {
     return () => {
@@ -153,10 +156,18 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
   }
 
   return (
+    <>
+    {/* Marks where the panel starts, because the panel itself stays pinned while the next one covers it */}
+    <div ref={panelRef} aria-hidden="true" className="pointer-events-none invisible relative -mb-[100svh] hidden h-[100svh] lg:block" />
     <article
-      className="group/project grid border-t border-black/20 bg-[#f1f1ef] lg:min-h-[clamp(620px,72svh,760px)] lg:grid-cols-2"
+      className="group/project relative grid border-t border-black/20 bg-[#f1f1ef] lg:sticky lg:top-0 lg:h-[100svh] lg:min-h-[560px] lg:grid-cols-2"
       aria-labelledby={`project-title-${index}`}
     >
+      <motion.span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 z-20 hidden h-1 origin-left bg-[#ff2a2a] lg:block"
+        style={{ scaleX: covered }}
+      />
       <Link
         href={project.href}
         target={isExternal ? "_blank" : undefined}
@@ -164,7 +175,7 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
         aria-label={`Read the ${project.title.replace("\n", " ")} case study`}
         className="group/copy relative grid min-h-[520px] overflow-hidden bg-[#f1f1ef] text-black no-underline transition-colors duration-500 hover:bg-[#ff2a2a] focus-visible:bg-[#ff2a2a] focus-visible:outline focus-visible:outline-4 focus-visible:outline-inset focus-visible:outline-black lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_5rem]"
       >
-        <div className="flex min-h-[520px] flex-col justify-between px-6 py-8 sm:px-10 sm:py-10 lg:min-h-0 lg:px-10 lg:py-9 xl:px-12 xl:py-10">
+        <div className="flex min-h-[520px] flex-col justify-between px-6 py-8 sm:px-10 sm:py-10 lg:min-h-0 lg:px-10 lg:pb-10 lg:pt-24 xl:px-12 xl:pb-12">
           <motion.div
             initial={reduceMotion ? false : { opacity: 0, y: 28 }}
             whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
@@ -178,12 +189,12 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
 
             <h2
               id={`project-title-${index}`}
-              className="mt-12 whitespace-pre-line font-figtree text-[clamp(4rem,5.3vw,7rem)] font-black uppercase leading-[0.78] tracking-[-0.085em] text-black lg:mt-8"
+              className="mt-12 whitespace-pre-line font-figtree text-[clamp(4rem,6.6vw,9rem)] font-black uppercase leading-[0.78] tracking-[-0.085em] text-black lg:mt-8"
             >
               {project.title}
             </h2>
 
-            <p className="mt-8 max-w-xl font-figtree text-base font-bold uppercase leading-[1.15] tracking-[-0.025em] text-black sm:text-xl lg:mt-6 lg:text-[clamp(0.9rem,1.05vw,1.15rem)]">
+            <p className="mt-8 max-w-xl font-figtree text-base font-bold uppercase leading-[1.15] tracking-[-0.025em] text-black sm:text-xl lg:mt-6 lg:text-[clamp(1rem,1.5vw,1.7rem)]">
               {project.description}
             </p>
           </motion.div>
@@ -216,6 +227,7 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
       </Link>
 
       <Link
+        ref={mediaElement}
         href={project.href}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noreferrer" : undefined}
@@ -231,25 +243,21 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
         onPointerMove={handleMediaPointerMove}
         onPointerLeave={handleMediaPointerLeave}
       >
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0 }}
-          whileInView={reduceMotion ? undefined : { opacity: 1 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 1, ease: revealEase }}
-          className="absolute inset-0"
+        <div
+          className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:[&>div]:!transform-none"
+          style={{
+            transform:
+              "translate3d(var(--project-pan-x, 0px), var(--project-pan-y, 0px), 0) scale(1.03)",
+          }}
         >
-          <Image
+          <SliceImage
+            progress={entrance}
             src={project.image}
             alt={`${project.title.replace("\n", " ")} project interface`}
-            fill
             sizes="(max-width: 1023px) 100vw, 49vw"
-            className="object-cover grayscale contrast-[1.04] transition-[transform,filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] [will-change:transform]"
-            style={{
-              transform:
-                "translate3d(var(--project-pan-x, 0px), var(--project-pan-y, 0px), 0) scale(1.03)",
-            }}
+            imageClassName="object-cover grayscale contrast-[1.04] transition-[filter] duration-700 group-hover/media:grayscale-0"
           />
-        </motion.div>
+        </div>
 
         <div
           className="pointer-events-none absolute z-10 w-[min(300px,calc(100%_-_32px))] translate-y-2 bg-transparent text-white opacity-0 mix-blend-difference transition-[left,top,opacity,transform] duration-200 ease-out group-hover/media:translate-y-0 group-hover/media:opacity-100"
@@ -269,6 +277,7 @@ function ProjectRow({ project, index }: { project: Project; index: number }) {
         </div>
       </Link>
     </article>
+    </>
   );
 }
 

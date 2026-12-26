@@ -10,6 +10,7 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
+import { Sweep, setSweepEdge, useSpotlight } from "../../components/ScrollEffects";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -81,6 +82,7 @@ export default function HiveCaseStudy() {
   const heroRef = useRef<HTMLElement>(null);
   const statementRef = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
+  const { maskImage, handlers: spotlight } = useSpotlight(320);
 
   const { scrollYProgress: pageProgress } = useScroll({
     target: pageRef,
@@ -98,14 +100,14 @@ export default function HiveCaseStudy() {
   });
   const heroImageY = useTransform(heroProgress, [0, 1], [0, 150]);
   const heroCopyY = useTransform(heroProgress, [0, 1], [0, -85]);
-  const heroCopyOpacity = useTransform(heroProgress, [0, 0.78], [1, 0]);
+  const heroCopyOpacity = useTransform(heroProgress, [0, 0.78, 1], [1, 0, 0]);
 
   const { scrollYProgress: statementProgress } = useScroll({
     target: statementRef,
     offset: ["start 0.82", "end 0.2"],
   });
   const statementY = useTransform(statementProgress, [0, 0.8], [90, 0]);
-  const statementOpacity = useTransform(statementProgress, [0, 0.68], [0.16, 1]);
+  const statementOpacity = useTransform(statementProgress, [0, 0.68, 1], [0.16, 1, 1]);
 
   return (
     <main ref={pageRef} className="min-h-screen overflow-hidden bg-[#f2f1ed] text-black selection:bg-[#ff2a2a] selection:text-black">
@@ -118,6 +120,7 @@ export default function HiveCaseStudy() {
       <section
         ref={heroRef}
         id="hero"
+        {...spotlight}
         className="relative flex min-h-[100svh] items-center justify-center overflow-hidden bg-[#0a0a0a] px-5 pb-16 pt-28 text-white sm:px-10 lg:px-16"
       >
         <motion.div
@@ -134,8 +137,14 @@ export default function HiveCaseStudy() {
             className="object-cover object-center grayscale contrast-[1.08]"
           />
         </motion.div>
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,.18)_42%,rgba(0,0,0,.72))]" />
         <div className="absolute inset-0 bg-[#968aff]/15 mix-blend-color" />
+        {/* The cover in color, visible only around the mouse */}
+        <motion.div aria-hidden="true" className="absolute inset-0 [@media(hover:none)]:hidden" style={{ maskImage, WebkitMaskImage: maskImage }}>
+          <motion.div className="absolute -inset-x-8 -inset-y-24" style={{ y: reduceMotion ? 0 : heroImageY }}>
+            <Image src="/images/projects/covers/Hive.jpeg" alt="" fill sizes="100vw" className="object-cover object-center" />
+          </motion.div>
+        </motion.div>
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,.18)_42%,rgba(0,0,0,.72))]" />
         <div className="hive-grain pointer-events-none absolute inset-0 opacity-30" />
 
         <motion.div
@@ -247,14 +256,16 @@ export default function HiveCaseStudy() {
                 key={problem.title}
                 initial={reduceMotion ? false : { opacity: 0, y: 32 }}
                 whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-                whileHover={reduceMotion ? undefined : { backgroundColor: "#ff2a2a", y: -8 }}
+                onPointerEnter={setSweepEdge}
+                onPointerLeave={setSweepEdge}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 0.65, delay: index * 0.07, ease }}
-                className="min-h-[320px] border-b border-black p-6 lg:min-h-[390px] lg:border-b-0 lg:border-r lg:last:border-r-0 lg:p-8"
+                className="group/sweep relative min-h-[320px] overflow-hidden border-b border-black p-6 last:border-b-0 lg:min-h-[390px] lg:border-b-0 lg:border-r lg:last:border-r-0 lg:p-8"
               >
-                <p className="font-ibm-mono text-[9px] uppercase tracking-[0.12em] text-black/45">0{index + 1}</p>
-                <h3 className="mt-16 text-[clamp(28px,2.4vw,46px)] font-black uppercase leading-[0.86] tracking-[-0.055em]">{problem.title}</h3>
-                <p className="mt-7 max-w-sm text-sm font-semibold leading-[1.25] tracking-[-0.02em] text-black/65">{problem.body}</p>
+                <Sweep />
+                <p className="relative font-ibm-mono text-[9px] uppercase tracking-[0.12em] text-black/55">0{index + 1}</p>
+                <h3 className="relative mt-16 text-[clamp(28px,2.4vw,46px)] font-black uppercase leading-[0.86] tracking-[-0.055em]">{problem.title}</h3>
+                <p className="relative mt-7 max-w-sm text-sm font-semibold leading-[1.25] tracking-[-0.02em] text-black/65 transition-colors duration-300 group-hover/sweep:text-black">{problem.body}</p>
               </motion.article>
             ))}
           </div>

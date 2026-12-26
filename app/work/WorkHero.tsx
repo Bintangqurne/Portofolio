@@ -9,10 +9,12 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
+import { useSpotlight } from "../components/ScrollEffects";
 
 export default function WorkHero() {
   const heroRef = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
+  const { maskImage, handlers } = useSpotlight(340);
   const { scrollYProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
@@ -31,6 +33,7 @@ export default function WorkHero() {
   return (
     <section
       ref={heroRef}
+      {...handlers}
       className="relative h-screen w-full select-none overflow-hidden bg-black"
     >
       <motion.div
@@ -43,16 +46,28 @@ export default function WorkHero() {
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-center grayscale [@media(hover:none)]:grayscale-0"
         />
+      </motion.div>
+
+      {/* The same photo in red light, visible only around the mouse */}
+      <motion.div
+        aria-hidden="true"
+        className="absolute inset-0 [@media(hover:none)]:hidden"
+        style={{ maskImage, WebkitMaskImage: maskImage }}
+      >
+        <motion.div className="absolute -inset-y-[8%] inset-x-0" style={{ y: reduceMotion ? "0%" : imageY }}>
+          <Image src="/images/desktop.png" alt="" fill sizes="100vw" className="object-cover object-center brightness-150 grayscale" />
+          <span className="absolute inset-0 bg-[#ff2a2a] mix-blend-multiply" />
+        </motion.div>
       </motion.div>
 
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/20" />
 
       <div className="absolute inset-0 z-10 flex flex-col justify-end px-6 pb-12 text-white sm:px-12 sm:pb-20 lg:px-20 lg:pb-20">
         <div className="w-full max-w-[1500px]">
-          <h1 className="font-figtree text-[clamp(2.55rem,6.2vw,7.6rem)] font-black leading-[0.93] tracking-[-0.065em] text-white">
-            <div className="overflow-hidden py-1">
+          <h1 className="font-figtree text-[8.4vw] sm:text-[clamp(2.55rem,6.2vw,7.6rem)] font-black leading-[0.93] tracking-[-0.065em] text-white">
+            <div className="-mx-6 overflow-hidden px-6 py-1 sm:-mx-12 sm:px-12">
               <motion.div
                 className="w-max"
                 initial={reduceMotion ? false : { x: "-105%", opacity: 0 }}
@@ -69,7 +84,7 @@ export default function WorkHero() {
               </motion.div>
             </div>
 
-            <div className="overflow-hidden py-1">
+            <div className="-mx-6 overflow-hidden px-6 py-1 sm:-mx-12 sm:px-12">
               <motion.div
                 className="w-max"
                 initial={reduceMotion ? false : { x: "105%", opacity: 0 }}

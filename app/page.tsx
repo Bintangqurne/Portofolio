@@ -3,6 +3,7 @@ import HeroSection from "./components/HeroSection";
 import IntroSection from "./components/IntroSection";
 import AboutMeSection from "./components/AboutMeSection";
 import ImageGallerySection from "./components/ImageGallerySection";
+import PinnedBase from "./components/PinnedBase";
 import TechStackSection from "./components/TechStackSection";
 import ExperienceSection from "./components/ExperienceSection";
 import MusicPlayer from "./components/MusicPlayer";
@@ -18,9 +19,9 @@ export default function Home() {
       {/* Card-stacking: TechStack (sticky base) → Experience slides up over it → Footer slides over Experience */}
       <div className="relative">
         {/* Slot 1: TechStack — sticky, stays pinned while Experience scrolls over */}
-        <div className="sticky top-0 z-10">
+        <PinnedBase>
           <TechStackSection />
-        </div>
+        </PinnedBase>
         {/* Slot 2: Experience — relative, natural scroll slides it up over TechStack */}
         <div className="relative z-20">
           <ExperienceSection />

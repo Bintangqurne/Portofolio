@@ -1,311 +1,364 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, useEffect } from "react";
-import { motion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
+import Link from "next/link";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "framer-motion";
 
-type ImageItem = {
+type GalleryItem = {
   src: string;
   title: string;
   tag: string;
   location: string;
   link: string;
-  heightClass: string;
-  selfClass: string;
-  offsetClass: string;
 };
 
-// Card individual dipisah jadi komponen sendiri supaya tiap card bisa punya
-// useTransform/useSpring-nya sendiri (hooks per-item) tanpa melanggar rules of hooks.
-function GalleryCard({
-  img,
-  trackX,
-  sectionEntranceProgress,
-  cardLeft,
-  cardWidth,
-  viewportWidth,
-  isFirst,
-  isLast,
-  innerRef,
+const items: GalleryItem[] = [
+  {
+    src: "/images/projects/creditGuard.png",
+    title: "CreditGuard",
+    tag: "Next.js • Feature Models • AI",
+    location: "credit.qurne.com",
+    link: "https://credit.qurne.com",
+  },
+  {
+    src: "/images/projects/hive.png",
+    title: "Hive",
+    tag: "AWS Full Stack • Collaboration",
+    location: "hive.qurne.com",
+    link: "https://hive.qurne.com",
+  },
+  {
+    src: "/images/projects/holybin.png",
+    title: "HolyBin",
+    tag: "IoT Integration • Firebase",
+    location: "holybin.qurne.com",
+    link: "https://holybin.qurne.com",
+  },
+  {
+    src: "/images/projects/tox21.png",
+    title: "Tox21",
+    tag: "Toxicity AI • Predictive Analysis",
+    location: "tox21.qurne.com",
+    link: "https://tox21.qurne.com",
+  },
+  {
+    src: "/images/projects/technoscape.png",
+    title: "TechnoScape",
+    tag: "PM & Architect • FE/BE & Rate Limit",
+    location: "technoscape.id",
+    link: "https://technoscape.id",
+  },
+  {
+    src: "/images/projects/covers/Site-Kits.jpeg",
+    title: "Site Kits",
+    tag: "Next.js • Rust • Website Templates",
+    location: "9 website templates",
+    link: "/work/site-kits",
+  },
+];
+
+const count = items.length;
+const step = 360 / count;
+// Part of the pinned scroll in which the ring turns from the first project to the last.
+const turnStart = 0.24;
+const turnEnd = 0.84;
+
+// Scroll progress -> project index. Every project rests at the front for a moment before the next turn.
+function frontIndex(progress: number) {
+  const raw = Math.min(1, Math.max(0, (progress - turnStart) / (turnEnd - turnStart))) * (count - 1);
+  const base = Math.floor(raw);
+  const t = Math.min(1, Math.max(0, (raw - base - 0.2) / 0.6));
+  return base + t * t * (3 - 2 * t);
+}
+
+function wrap(index: number) {
+  return ((index % count) + count) % count;
+}
+
+function RingCard({
+  item,
+  index,
+  turn,
+  active,
+  colored,
+  near,
+  onFocus,
 }: {
-  img: ImageItem;
-  trackX: MotionValue<number>;
-  sectionEntranceProgress: MotionValue<number>;
-  cardLeft: number;
-  cardWidth: number;
-  viewportWidth: number;
-  isFirst: boolean;
-  isLast: boolean;
-  innerRef: (el: HTMLAnchorElement | null) => void;
+  item: GalleryItem;
+  index: number;
+  turn: MotionValue<number>;
+  active: boolean;
+  colored: boolean;
+  near: boolean;
+  onFocus: () => void;
 }) {
-  // Progress masuknya card ke layar (0 = baru nongol dari kanan, 1 = udah ter-reveal penuh),
-  // dihitung dari cardLeft (posisi asli di track, gak kepengaruh transform) + posisi track saat ini (trackX).
-  const rawEntrance = useTransform(trackX, (xv) => {
-    if (!viewportWidth || !cardWidth) return 0;
-
-    const screenCenter = cardLeft + cardWidth / 2 + xv;
-    const startPos = viewportWidth * 1.02; // card baru nongol dari kanan -> progress 0
-    // Untuk card terakhir/semua card, pastikan selesai ter-reveal penuh (1) saat baru masuk layar
-    const endPos = isLast
-      ? Math.min(viewportWidth * 0.82, viewportWidth - cardWidth / 2 + 60)
-      : viewportWidth * 0.70; // card nyampe area kanan/tengah layar -> progress 1
-    const raw = (startPos - screenCenter) / (startPos - endPos);
-    return Math.min(Math.max(raw, 0), 1);
+  // Cards darken as they turn away. A shade instead of opacity keeps the ones behind from showing through.
+  const shade = useTransform(turn, (value) => {
+    const facing = Math.cos(((index - value) * step * Math.PI) / 180);
+    return facing > 0 ? 0.74 * (1 - facing) : 0.74 - facing * 0.12;
   });
-
-  // Untuk card pertama (CreditGuard): animasi ter-reveal dari 0 ke 1 saat section bergeser naik dari bawah viewport
-  // sampai terkunci pas di posisi sticky (top-0). Pas section terkunci sticky, gambar pertama SUDAH TER-RENDER FULL 100%.
-  const firstCardEntrance = useTransform(sectionEntranceProgress, [0.3, 0.95], [0, 1]);
-
-  const entrance = useSpring(isFirst ? firstCardEntrance : rawEntrance, {
-    stiffness: 60,
-    damping: 22,
-    restDelta: 0.001,
-  });
-
-  // ── Smooth Leftward Shift Per-Komponen ──
-  // Saat scroll horizontal berlanjut, seluruh komponen kartu bergeser halus ke kiri (+28px -> -28px)
-  const cardShiftRaw = useTransform(trackX, (xv) => {
-    if (!viewportWidth || !cardWidth) return 0;
-    const screenCenter = cardLeft + cardWidth / 2 + xv;
-    const norm = (viewportWidth - screenCenter) / viewportWidth;
-    const clamped = Math.min(Math.max(norm, 0), 1);
-    return (0.5 - clamped) * 56;
-  });
-
-  const cardShiftX = useSpring(cardShiftRaw, { stiffness: 50, damping: 20, restDelta: 0.001 });
-
-  // ── Horizontal Split-mask reveal ──
-  // Layer ATAS (setengah atas gambar): reveal dari KIRI ke KANAN.
-  // bottom dikunci 49% (bukan 50%) biar overlap dikit di tengah, mencegah seam tipis.
-  const topClipPath = useTransform(
-    entrance,
-    [0, 1],
-    ["inset(0% 100% 49% 0%)", "inset(0% 0% 49% 0%)"]
-  );
-  // Layer BAWAH (setengah bawah gambar): reveal dari KANAN ke KIRI.
-  // top dikunci 49% (bukan 50%) biar overlap dikit di tengah, mencegah seam yang sama.
-  const bottomClipPath = useTransform(
-    entrance,
-    [0, 1],
-    ["inset(49% 0% 0% 100%)", "inset(49% 0% 0% 0%)"]
-  );
 
   return (
     <motion.a
-      ref={innerRef}
-      href={img.link}
+      href={item.link}
       target="_blank"
       rel="noopener noreferrer"
-      style={{ x: cardShiftX }}
-      className={`shrink-0 space-y-3 cursor-pointer group block ${img.selfClass} ${img.offsetClass}`}
+      draggable={false}
+      aria-label={`Open ${item.title}`}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) onFocus();
+      }}
+      style={{
+        transform: `rotateY(${index * step}deg) translateZ(var(--ring)) translateY(${index % 2 ? 9 : -9}%)`,
+      }}
+      className="pointer-events-none absolute inset-0 block overflow-hidden border border-white/15 bg-[#050609] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#ff2a2a]"
     >
-      <div
-        className={`relative ${img.heightClass} aspect-[1920/893] overflow-hidden bg-[#050609] border border-white/10`}
-      >
-        {/* Layer ATAS — setengah atas gambar, reveal dari KIRI ke KANAN */}
-        <motion.div
-          className="absolute inset-0"
-          style={{ clipPath: topClipPath, WebkitClipPath: topClipPath }}
-        >
-          <Image
-            src={img.src}
-            alt={img.title}
-            fill
-            className="object-cover grayscale group-hover:grayscale-0 transition-all duration-700 ease-out"
-          />
-        </motion.div>
-
-        {/* Layer BAWAH — setengah bawah gambar, reveal dari KANAN ke KIRI */}
-        <motion.div
-          className="absolute inset-0"
-          style={{ clipPath: bottomClipPath, WebkitClipPath: bottomClipPath }}
-        >
-          <Image
-            src={img.src}
-            alt=""
-            fill
-            aria-hidden="true"
-            className="object-cover grayscale group-hover:grayscale-0 transition-all duration-700 ease-out"
-          />
-        </motion.div>
-      </div>
-      <div className="font-fragment text-xs font-semibold text-neutral-400 group-hover:text-white transition-colors uppercase tracking-wider whitespace-nowrap flex items-center justify-between">
-        <span>{img.location}</span>
-        <span className="text-[#FF2A2A] opacity-0 group-hover:opacity-100 transition-opacity text-[10px]">VISIT ↗</span>
-      </div>
+      <Image
+        src={item.src}
+        alt=""
+        fill
+        loading={near ? "eager" : "lazy"}
+        draggable={false}
+        sizes="(max-width: 767px) 80vw, 42vw"
+        className={`object-cover object-left-top transition-[filter] duration-700 ease-out ${
+          colored ? "grayscale-0" : "grayscale"
+        } ${active ? "[@media(hover:none)]:grayscale-0" : ""}`}
+      />
+      <motion.span aria-hidden="true" style={{ opacity: shade }} className="absolute inset-0 bg-black" />
     </motion.a>
   );
 }
 
-export default function ImageGallerySection() {
-  const targetRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const cardElRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+function Manifesto() {
+  return (
+    <>
+      <p className="mx-auto max-w-xl font-mono text-xs uppercase leading-relaxed tracking-wider text-neutral-400 sm:text-sm">
+        It’s the place where the work stays honest. An ongoing record of what I build when thought moves faster than structure.
+      </p>
+      <p className="mt-5 font-mono text-xs font-semibold uppercase tracking-wider text-[#FF2A2A] sm:text-sm">
+        Full-Stack Developer & Software Engineer — Jakarta, ID
+      </p>
+    </>
+  );
+}
 
-  // Ukuran track (total lebar row gambar) & viewport, dipakai buat ngitung jarak geser horizontal
-  const [trackWidth, setTrackWidth] = useState(0);
-  const [viewportWidth, setViewportWidth] = useState(0);
-  // Posisi & lebar asli tiap card (offsetLeft/offsetWidth -> gak kepengaruh transform),
-  // dipakai buat ngitung kapan tiap card "masuk" ke layar pas discroll.
-  const [cardMetrics, setCardMetrics] = useState<{ left: number; width: number }[]>([]);
+function StaticGallery() {
+  return (
+    <section className="w-full bg-black px-6 py-24 text-center text-white sm:px-12">
+      <h2 className="mb-8 font-fragment text-[clamp(2rem,6vw,6rem)] font-black uppercase leading-[0.95] tracking-tight">
+        It isn’t a portfolio.
+      </h2>
+      <Manifesto />
+      <ul className="mt-16 grid gap-10 text-left sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) => (
+          <li key={item.title}>
+            <a href={item.link} target="_blank" rel="noopener noreferrer" className="block">
+              <span className="relative block aspect-[1920/893] overflow-hidden border border-white/15">
+                <Image src={item.src} alt="" fill sizes="(max-width: 639px) 100vw, 33vw" className="object-cover" />
+              </span>
+              <span className="mt-3 block font-fragment text-xs font-semibold uppercase tracking-wider">{item.title}</span>
+              <span className="mt-1 block font-fragment text-xs uppercase tracking-wider text-neutral-400">{item.location}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-  useEffect(() => {
-    const measure = () => {
-      if (trackRef.current) setTrackWidth(trackRef.current.scrollWidth);
-      setViewportWidth(window.innerWidth);
-      setCardMetrics(
-        cardElRefs.current.map((el) => ({
-          left: el?.offsetLeft ?? 0,
-          width: el?.offsetWidth ?? 0,
-        }))
-      );
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, []);
+function RingGallery() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const dragged = useRef(false);
+  const [active, setActive] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  // Fetch every card two screens ahead, so none is still empty when the ring arrives.
+  const near = useInView(sectionRef, { once: true, margin: "200% 0px 200% 0px" });
 
-  const { scrollYProgress } = useScroll({
-    target: targetRef,
-    offset: ["start start", "end end"],
-  });
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
 
-  // Progress saat ImageGallerySection bergeser naik dari bawah viewport hingga pas mengunci di sticky top-0
-  const { scrollYProgress: sectionEntranceProgress } = useScroll({
-    target: targetRef,
-    offset: ["start end", "start start"],
-  });
+  const spin = useMotionValue(0);
+  const target = useTransform(() => frontIndex(scrollYProgress.get()) + spin.get());
+  const turn = useSpring(target, { stiffness: 90, damping: 22, mass: 0.6 });
+  const rotateY = useTransform(turn, (value) => -value * step);
 
-  // Jarak yang perlu digeser: total lebar track dikurangi lebar layar (sisa yang "nongol" di kanan)
-  const scrollDistance = Math.max(trackWidth - viewportWidth, 0);
+  // Every range below runs from 0 to 1, because Motion can hand scroll-linked opacity to the browser,
+  // which would otherwise fade back to the resting value after the last stop.
+  const ringY = useTransform(scrollYProgress, [0.06, turnStart, turnEnd + 0.02, 0.98], ["95svh", "0svh", "0svh", "-95svh"]);
+  const split = useTransform(scrollYProgress, [0.05, 0.22, 0.88, 0.99], [0, 1, 1, 0]);
+  const manifestoOpacity = useTransform(scrollYProgress, [0, 0.07, 1], [1, 0, 0]);
+  const captionOpacity = useTransform(scrollYProgress, [0, 0.2, 0.25, turnEnd, turnEnd + 0.04, 1], [0, 0, 1, 1, 0, 0]);
+  const endOpacity = useTransform(scrollYProgress, [0, 0.94, 0.99, 1], [0, 0, 1, 1]);
+  const endEvents = useTransform(endOpacity, (value) => (value > 0.5 ? "auto" : "none"));
 
-  const x = useTransform(scrollYProgress, (v) => -v * scrollDistance);
+  useMotionValueEvent(turn, "change", (value) => setActive(wrap(Math.round(value))));
 
-  // Tinggi wrapper section disesuaikan proporsional sama panjang track
-  const wrapperHeightVh = viewportWidth
-    ? Math.max(200, (scrollDistance / viewportWidth) * 100 + 100)
-    : 250;
+  function bringToFront(index: number) {
+    const progress = scrollYProgress.get();
+    const section = sectionRef.current;
+    if (section && (progress < turnStart || progress > turnEnd)) {
+      const distance = section.offsetHeight - window.innerHeight;
+      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY + distance * (turnStart + 0.01));
+      spin.set(index);
+      return;
+    }
+    let move = index - active;
+    if (move > count / 2) move -= count;
+    if (move < -count / 2) move += count;
+    spin.set(Math.round(spin.get()) + move);
+  }
 
-  // Data gambar — semua source image punya rasio ASLI yang sama (1920x893), dipakai fixed
-  // lewat aspect-[1920/893] di container biar gak distorsi. Variasi besar-kecil dikontrol
-  // lewat `heightClass` (width ikut proporsional otomatis karena aspect fixed).
-  // Posisi vertikal tiap card dikontrol lewat `translate-y-[...]` (bukan cuma self-start/center/end),
-  // jadi bisa naik/turun bebas dari titik tengah, gak kebatas cuma 3 posisi.
-  // Nilai dibikin variatif & gak berpola (naik-turun gantian, beda jarak tiap kali) biar kerasa organik.
-  const images: ImageItem[] = [
-    {
-      src: "/images/projects/creditGuard.png",
-      title: "CreditGuard",
-      tag: "Next.js • Feature Models • AI",
-      location: "credit.qurne.com",
-      link: "https://credit.qurne.com",
-      heightClass: "h-[42vh] sm:h-[60vh]", // besar
-      selfClass: "self-center",
-      // aman: max sm ~10vh (60vh tinggi + py 10vh), mobile max ~21vh (42vh tinggi + py 8vh)
-      offsetClass: "-translate-y-[12vh] sm:-translate-y-[8vh]", // naik, tapi masih dalam batas aman
-    },
-    {
-      src: "/images/projects/hive.png",
-      title: "Hive",
-      tag: "AWS Full Stack • Collaboration",
-      location: "hive.qurne.com",
-      link: "https://hive.qurne.com",
-      heightClass: "h-[26vh] sm:h-[38vh]", // kecil
-      selfClass: "self-center",
-      // aman: max sm ~21vh (38vh tinggi + py 10vh), mobile max ~29vh
-      offsetClass: "translate-y-[16vh] sm:translate-y-[18vh]", // turun jauh, masih aman
-    },
-    {
-      src: "/images/projects/holybin.png",
-      title: "HolyBin",
-      tag: "IoT Integration • Firebase",
-      location: "holybin.qurne.com",
-      link: "https://holybin.qurne.com",
-      heightClass: "h-[36vh] sm:h-[52vh]", // sedang-besar
-      selfClass: "self-center",
-      // aman: max sm ~14vh (52vh tinggi + py 10vh), mobile max ~24vh
-      offsetClass: "-translate-y-[8vh] sm:-translate-y-[10vh]", // dikit naik, aman
-    },
-    {
-      src: "/images/projects/tox21.png",
-      title: "Tox21",
-      tag: "Toxicity AI • Predictive Analysis",
-      location: "tox21.qurne.com",
-      link: "https://tox21.qurne.com",
-      heightClass: "h-[30vh] sm:h-[44vh]", // sedang-kecil
-      selfClass: "self-center",
-      // aman: max sm ~18vh (44vh tinggi + py 10vh), mobile max ~27vh
-      offsetClass: "translate-y-[10vh] sm:translate-y-[14vh]", // turun sedang, aman
-    },
-    {
-      src: "/images/projects/technoscape.png",
-      title: "TechnoScape",
-      tag: "PM & Architect • FE/BE & Rate Limit",
-      location: "technoscape.id",
-      link: "https://technoscape.id",
-      heightClass: "h-[34vh] sm:h-[48vh]", // sedang
-      selfClass: "self-center",
-      // aman: max sm ~16vh (48vh tinggi + py 10vh), mobile max ~25vh
-      offsetClass: "-translate-y-[14vh] sm:-translate-y-[13vh]", // naik, aman
-    },
-    {
-      src: "/images/projects/covers/Site-Kits.jpeg",
-      title: "Site Kits",
-      tag: "Next.js • Rust • Website Templates",
-      location: "9 website templates",
-      link: "/work/site-kits",
-      heightClass: "h-[32vh] sm:h-[46vh]", // sedang
-      selfClass: "self-center",
-      offsetClass: "translate-y-[12vh] sm:translate-y-[12vh]", // turun, aman
-    },
-  ];
+  function stopClickAfterDrag(event: MouseEvent) {
+    if (!dragged.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  const current = items[active];
 
   return (
-    <section
-      ref={targetRef}
-      style={{ height: `${wrapperHeightVh}vh` }}
-      className="relative w-full bg-black"
-    >
-      <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center py-[8vh] sm:py-[10vh]">
+    <section ref={sectionRef} className="relative h-[480vh] w-full bg-black text-white">
+      <div className="sticky top-0 isolate h-[100svh] w-full overflow-hidden [--card:80vw] [--ring:calc(var(--card)*1.06)] md:[--card:min(42vw,86svh)]">
+        {/* Ring of projects */}
         <motion.div
-          ref={trackRef}
-          style={{ x }}
-          className="flex w-max shrink-0 items-center gap-16 sm:gap-28 md:gap-36 pl-6 sm:pl-12 lg:pl-[calc(max(3rem,(100vw-1280px)/2+48px))] pr-12 sm:pr-24"
+          onPointerDown={() => {
+            dragged.current = false;
+          }}
+          onPan={(_, info) => {
+            if (Math.abs(info.offset.x) > 6) dragged.current = true;
+            spin.set(spin.get() - info.delta.x / (window.innerWidth * (window.innerWidth < 768 ? 0.6 : 0.32)));
+          }}
+          onPanEnd={() => spin.set(Math.round(spin.get()))}
+          onClickCapture={stopClickAfterDrag}
+          style={{ y: ringY }}
+          className="absolute inset-0 z-10 flex cursor-grab touch-pan-y select-none items-center justify-center [perspective:1500px] active:cursor-grabbing"
         >
-          {/* Editorial Manifesto Card */}
-          <div className="shrink-0 w-[85vw] sm:w-[440px] md:w-[520px] flex flex-col justify-between self-center space-y-6 text-white font-figtree select-none pr-4 sm:pr-8">
-            <div className="space-y-4">
-              <h2 className="font-fragment font-black text-2xl sm:text-4xl lg:text-5xl uppercase tracking-tight text-white leading-[0.95]">
-                IT ISN’T A PORTFOLIO.
-              </h2>
-              <p className="font-mono text-xs sm:text-sm text-neutral-400 uppercase tracking-wider leading-relaxed">
-                IT’S THE PLACE WHERE THE WORK STAYS HONEST. AN ONGOING RECORD OF WHAT I BUILD WHEN THOUGHT MOVES FASTER THAN STRUCTURE.
-              </p>
-            </div>
-            <div className="border-t border-white/20 pt-4 font-mono text-xs sm:text-sm text-[#FF2A2A] uppercase tracking-wider font-semibold">
-              Full-Stack Developer & Software Engineer — Jakarta, ID
-            </div>
+          <div className="[transform-style:preserve-3d] [transform:translateZ(calc(var(--ring)*-1))_rotateX(-5deg)]">
+            <motion.div
+              style={{ rotateY }}
+              className="relative aspect-[4/3] w-[var(--card)] [transform-style:preserve-3d] md:aspect-[1920/1100]"
+            >
+              {items.map((item, index) => (
+                <RingCard
+                  key={item.title}
+                  item={item}
+                  index={index}
+                  turn={turn}
+                  active={index === active}
+                  colored={hovered && index === active}
+                  near={near}
+                  onFocus={() => bringToFront(index)}
+                />
+              ))}
+            </motion.div>
           </div>
+          {/* Flat click area over the front card, so clicks never depend on 3D hit testing */}
+          <a
+            href={current.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            tabIndex={-1}
+            aria-hidden="true"
+            draggable={false}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") setHovered(true);
+            }}
+            onPointerLeave={() => setHovered(false)}
+            className="absolute aspect-[4/3] w-[var(--card)] md:aspect-[1920/1100]"
+          />
+        </motion.div>
 
-          {images.map((img, i) => (
-            <GalleryCard
-              key={img.location + i}
-              img={img}
-              trackX={x}
-              sectionEntranceProgress={sectionEntranceProgress}
-              cardLeft={cardMetrics[i]?.left ?? 0}
-              cardWidth={cardMetrics[i]?.width ?? 0}
-              viewportWidth={viewportWidth}
-              isFirst={i === 0}
-              isLast={i === images.length - 1}
-              innerRef={(el) => {
-                cardElRefs.current[i] = el;
-              }}
-            />
-          ))}
+        {/* Headline: one line at rest, opens up while the ring passes through */}
+        <h2
+          aria-label="It isn’t a portfolio."
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center font-fragment text-[11.4vw] font-black uppercase leading-[0.95] tracking-tight mix-blend-difference md:flex-row md:gap-[0.55em] md:text-[4.3vw]"
+        >
+          <motion.span
+            aria-hidden="true"
+            style={{ "--split": split } as Record<string, MotionValue<number>>}
+            className="block whitespace-nowrap [transform:translateY(calc(var(--split)*-23svh))] md:[transform:translateX(calc(var(--split)*-19.5vw))]"
+          >
+            It isn’t
+          </motion.span>
+          <motion.span
+            aria-hidden="true"
+            style={{ "--split": split } as Record<string, MotionValue<number>>}
+            className="block whitespace-nowrap [transform:translateY(calc(var(--split)*23svh))] md:[transform:translateX(calc(var(--split)*19.5vw))]"
+          >
+            a portfolio.
+          </motion.span>
+        </h2>
+
+        <motion.div
+          style={{ opacity: manifestoOpacity }}
+          className="pointer-events-none absolute inset-x-0 top-[calc(50%+15vw)] z-20 px-6 text-center md:top-[calc(50%+5vw)]"
+        >
+          <Manifesto />
+        </motion.div>
+
+        <motion.div
+          style={{ opacity: endOpacity, pointerEvents: endEvents }}
+          className="absolute inset-x-0 top-[calc(50%+16vw)] z-20 text-center md:top-[calc(50%+5vw)]"
+        >
+          <Link
+            href="/work"
+            className="inline-flex items-center gap-2 bg-[#ff2a2a] px-3 py-2 font-figtree text-base font-black uppercase leading-none tracking-[-0.04em] text-black transition-colors duration-300 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            See all work <span aria-hidden="true">→</span>
+          </Link>
+        </motion.div>
+
+        {/* Caption of the project at the front */}
+        <motion.div
+          style={{ opacity: captionOpacity }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-6 font-fragment text-[11px] font-semibold uppercase tracking-wider sm:px-8 sm:pb-8 sm:text-xs"
+        >
+          <div className="flex gap-1.5" aria-hidden="true">
+            {items.map((item, index) => (
+              <span key={item.title} className="relative h-[3px] flex-1 bg-white/15">
+                <span
+                  className={`absolute inset-0 origin-left bg-[#ff2a2a] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${
+                    index === active ? "scale-x-100" : "scale-x-0"
+                  }`}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="mt-4 flex items-start justify-between gap-6">
+            <p>
+              <span className="text-[#ff2a2a]">{String(active + 1).padStart(2, "0")}</span>
+              <span className="ml-3">{current.title}</span>
+              <span className="mt-1 block text-neutral-400 md:ml-3 md:mt-0 md:inline">{current.tag}</span>
+            </p>
+            <p className="shrink-0 text-right">
+              {current.location} <span className="text-[#ff2a2a]">↗</span>
+              <span className="mt-1 block text-neutral-400">( Drag to spin )</span>
+            </p>
+          </div>
         </motion.div>
       </div>
     </section>
   );
+}
+
+export default function ImageGallerySection() {
+  const reduceMotion = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return mounted && reduceMotion ? <StaticGallery /> : <RingGallery />;
 }
