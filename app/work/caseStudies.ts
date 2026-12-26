@@ -7,6 +7,7 @@ export type CaseStudyProject = {
   cover: string;
   screenshot: string;
   liveUrl: string;
+  sites?: { name: string; kind: string; image: string; url: string }[];
   facts: [string, string][];
   overviewHeadline: string;
   overviewBody: string;
@@ -279,6 +280,81 @@ export const caseStudies: CaseStudyProject[] = [
     outcomeBody: [
       "Technoscape became an exercise in technical leadership as much as implementation: aligning people, interfaces, backend contracts, and risk around one launch.",
       "The finished platform gives participants a clear path through the event while the underlying system is prepared for the moments when attention concentrates.",
+    ],
+  },
+  {
+    slug: "site-kits",
+    code: "PRJ—06",
+    title: "Site Kits",
+    category: "Website templates",
+    summary:
+      "Nine ready-to-adapt websites for Indonesian businesses and schools, each with its own identity and working flows.",
+    cover: "/images/projects/covers/Site-Kits.jpeg",
+    screenshot: "/images/projects/siteKits.png",
+    liveUrl: "https://demo-sma-lentera.vercel.app",
+    sites: [
+      { name: "Roda Kedua", kind: "Used-car dealer", image: "/images/projects/site-kits/dealer.webp", url: "https://dealer.qurne.com" },
+      { name: "Arah Timur", kind: "Small-group tours", image: "/images/projects/site-kits/travel.webp", url: "https://travel.qurne.com" },
+      { name: "Selasar Nusa", kind: "Island travel", image: "/images/projects/site-kits/wisata.webp", url: "https://wisata.qurne.com" },
+      { name: "TK Kancil Kecil", kind: "Kindergarten", image: "/images/projects/site-kits/tk.webp", url: "https://tk.qurne.com" },
+      { name: "SD Surya Aksara", kind: "Primary school", image: "/images/projects/site-kits/sd.webp", url: "https://sd.qurne.com" },
+      { name: "SMA Lentera Wanagiri", kind: "High school", image: "/images/projects/site-kits/sma.webp", url: "https://demo-sma-lentera.vercel.app" },
+      { name: "Lafal", kind: "Language course", image: "/images/projects/site-kits/kursus.webp", url: "https://kursus.qurne.com" },
+      { name: "Bima Arsa", kind: "Tax consultant", image: "/images/projects/site-kits/konsultan.webp", url: "https://konsultan.qurne.com" },
+      { name: "Derap", kind: "Sneaker store", image: "/images/projects/site-kits/derap.webp", url: "https://derap.qurne.com" },
+    ],
+    facts: [
+      ["Type", "Website templates"],
+      ["Role", "Design direction & full-stack"],
+      ["Focus", "Identity · booking flows · admin"],
+      ["Status", "Live demos"],
+    ],
+    overviewHeadline: "A template should feel like it was made for one business, not for all of them.",
+    overviewBody:
+      "Site Kits is a set of complete websites for car dealers, tour operators, schools, courses, consultants, and stores. The brands are invented, but the flows behind them work, so a client can try the real thing before asking for their own.",
+    statement:
+      "Site Kits gives small businesses a finished starting point: a distinct look, a working system, and room to become their own.",
+    problemHeadline: "Most templates stop at the hero. The business starts after it.",
+    problemBody:
+      "A nice landing page does not help much when stock, schedules, and registrations still live in a chat history. The set had to look different from one site to the next and still do the daily work.",
+    problems: [
+      {
+        title: "Same look",
+        body: "Swapping a logo and a color is not an identity. A kindergarten and a tax consultant should not share one layout.",
+      },
+      {
+        title: "Dead forms",
+        body: "Forms that lead nowhere cannot show a client how orders, bookings, or registrations will reach their team.",
+      },
+      {
+        title: "Small screens",
+        body: "Many visitors arrive from a phone, so every page has to stay readable and quick on a narrow screen.",
+      },
+    ],
+    approachHeadline: "Start from how each business works, then give it a face.",
+    approachBody:
+      "Each site began with the questions its customers ask: what is in stock, what it costs, when it starts, how to register. The layout, type, and motion came after that.",
+    approachSteps: [
+      "Map the customer questions",
+      "Design one identity per site",
+      "Build the flow and admin",
+      "Test on real browser engines",
+    ],
+    solutionHeadline: "Nine separate projects, ready to open and try.",
+    solutionBody:
+      "Every site is its own Next.js project. Eight of them run on their own Rust API with an admin panel, while the high school site stays static and light.",
+    features: [
+      { title: "Own identity", body: "Type, color, layout, and motion are chosen per business instead of shared across the set." },
+      { title: "Working flows", body: "Visitors can calculate car credit, plan a trip, register a student, book a class, or place an order." },
+      { title: "Admin panel", body: "Incoming requests land in a dashboard where the team can review and update them." },
+      { title: "Rust backend", body: "Each API validates input, limits repeated requests, and keeps its data in its own database." },
+      { title: "Any screen", body: "Layouts were checked from 320-pixel phones to wide desktops in Chrome, Firefox, and WebKit." },
+      { title: "Search ready", body: "Page metadata, structured data, sitemaps, and link previews come with every site." },
+    ],
+    outcomeHeadline: "A client can open the site, use it, and see their own business in it.",
+    outcomeBody: [
+      "The set turns a sales conversation into something concrete. Instead of describing what a website could do, the demo already does it.",
+      "Every demo carries invented names, prices, and contacts. Replacing them with a real business is where the actual project begins.",
     ],
   },
 ];

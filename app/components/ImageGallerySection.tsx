@@ -249,6 +249,16 @@ export default function ImageGallerySection() {
       // aman: max sm ~16vh (48vh tinggi + py 10vh), mobile max ~25vh
       offsetClass: "-translate-y-[14vh] sm:-translate-y-[13vh]", // naik, aman
     },
+    {
+      src: "/images/projects/covers/Site-Kits.jpeg",
+      title: "Site Kits",
+      tag: "Next.js • Rust • Website Templates",
+      location: "9 website templates",
+      link: "/work/site-kits",
+      heightClass: "h-[32vh] sm:h-[46vh]", // sedang
+      selfClass: "self-center",
+      offsetClass: "translate-y-[12vh] sm:translate-y-[12vh]", // turun, aman
+    },
   ];
 
   return (

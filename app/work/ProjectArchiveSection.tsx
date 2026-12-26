@@ -83,6 +83,18 @@ const projects: Project[] = [
     href: "/work/technoscape",
     imageBackground: "#090909",
   },
+  {
+    code: "PRJ—06",
+    title: "SITE\nKITS",
+    category: "WEBSITE TEMPLATES",
+    description:
+      "Nine ready-to-adapt websites for dealers, tours, schools, courses, and stores, each with its own identity.",
+    role: "DESIGN & FULL-STACK",
+    tools: "NEXT.JS · RUST · FRAMER MOTION",
+    image: "/images/projects/covers/Site-Kits.jpeg",
+    href: "/work/site-kits",
+    imageBackground: "#0A0A0A",
+  },
 ];
 
 const revealEase = [0.22, 1, 0.36, 1] as const;

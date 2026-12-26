@@ -294,15 +294,26 @@ export default function ProjectCaseStudy({ project, nextProject }: { project: Ca
                 {project.summary}
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
-                <a
-                  href={project.liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group inline-flex items-center gap-2 bg-[#ff2a2a] px-3 py-2 text-base font-black uppercase leading-none tracking-[-0.04em] text-black transition-colors duration-300 hover:bg-white"
-                >
-                  Visit live
-                  <span aria-hidden="true" className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
-                </a>
+                {project.sites ? (
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("sites")}
+                    className="group inline-flex items-center gap-2 bg-[#ff2a2a] px-3 py-2 text-base font-black uppercase leading-none tracking-[-0.04em] text-black transition-colors duration-300 hover:bg-white"
+                  >
+                    Open the sites
+                    <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-y-0.5">↓</span>
+                  </button>
+                ) : (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group inline-flex items-center gap-2 bg-[#ff2a2a] px-3 py-2 text-base font-black uppercase leading-none tracking-[-0.04em] text-black transition-colors duration-300 hover:bg-white"
+                  >
+                    Visit live
+                    <span aria-hidden="true" className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => scrollToSection("overview")}
@@ -476,6 +487,46 @@ export default function ProjectCaseStudy({ project, nextProject }: { project: Ca
           </div>
         </div>
       </section>
+
+      {/* ══ LIVE SITES ══ */}
+      {project.sites ? (
+        <section id="sites" className="bg-[#0a0a0a] px-5 py-24 sm:px-10 sm:py-28 lg:px-16 lg:py-36">
+          <div className="mx-auto max-w-[1600px]">
+            <SectionHead label="Live sites" />
+            <ul className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:mt-16 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-16">
+              {project.sites.map((site, index) => (
+                <motion.li
+                  key={site.url}
+                  initial={reduceMotion ? false : { opacity: 0, y: 28 }}
+                  whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.7, delay: (index % 3) * 0.06, ease }}
+                >
+                  <a href={site.url} target="_blank" rel="noreferrer" className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff2a2a]">
+                    <div className="relative aspect-[16/10] overflow-hidden bg-[#111]">
+                      <Image
+                        src={site.image}
+                        alt={`${site.name} home page`}
+                        fill
+                        sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
+                        className="object-cover object-top transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.03]"
+                      />
+                      <span className="absolute bottom-0 left-0 h-1 w-full origin-left scale-x-0 bg-[#ff2a2a] transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-x-100" />
+                    </div>
+                    <div className="mt-4 flex items-start justify-between gap-4">
+                      <h3 className="text-[clamp(22px,1.8vw,32px)] font-black uppercase leading-[0.92] tracking-[-0.05em] text-[#dedede] transition-colors duration-500 group-hover:text-[#ff2a2a]">
+                        {site.name}
+                      </h3>
+                      <span aria-hidden="true" className="text-xl leading-none text-white/55 transition-colors duration-500 group-hover:text-[#ff2a2a]">↗</span>
+                    </div>
+                    <p className="mt-2 font-ibm-mono text-[10px] uppercase tracking-[0.12em] text-white/55 sm:text-[11px]">{site.kind}</p>
+                  </a>
+                </motion.li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* ══ 05 OUTCOME ══ */}
       <section id="outcome" className="bg-[#050609] px-5 py-24 sm:px-10 sm:py-28 lg:px-16 lg:py-36">
