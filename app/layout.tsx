@@ -28,8 +28,8 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Vertical — Editorial-Style Portfolio",
-  description: "Vertical is a bold, modern portfolio template for artists, designers, and studios.",
+  title: "Bintang Qurne — Full-Stack Developer & Software Engineer",
+  description: "Portfolio of Bintang Qurne, a full-stack developer and software engineer in Jakarta building web apps, machine learning products, and cloud systems.",
 };
 
 export const viewport: Viewport = {

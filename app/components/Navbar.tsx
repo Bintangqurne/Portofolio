@@ -79,7 +79,7 @@ export default function Navbar() {
           <div className="relative flex h-[36px] w-[116px] items-center justify-center sm:h-[38px] sm:w-[140px] lg:h-[45px] lg:w-[180px]">
             <Image
               src="/images/logo1.png"
-              alt="Vertical Logo"
+              alt="Bintang Qurne"
               width={180}
               height={45}
               priority
